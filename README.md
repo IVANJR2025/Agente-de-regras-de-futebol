@@ -12,16 +12,28 @@ Agente RAG (Retrieval-Augmented Generation) com LangChain para responder pergunt
 │   ├── agent.py               # Agente RAG com memória conversacional
 │   └── chat.py                # Interface de chat
 ├── chroma_db/                 # Base vetorial (gerada pelo ingest)
-├── .env                       # OPENAI_API_KEY (não versionar!)
+├── .env                       # Opcional: OLLAMA_MODEL (padrão: llama3.2:1b)
 └── requirements.txt
 ```
 
 ## Pré-requisitos
 
 - Python 3.10+
-- Chave API da OpenAI (com quota disponível para embeddings e chat)
+- **Ollama** instalado e rodando (https://ollama.ai) – todo o pipeline roda localmente, sem API
 
 ## Instalação
+
+### 1. Instale o Ollama
+
+Baixe em https://ollama.ai e instale. Depois, baixe o modelo usado no projeto:
+
+```bash
+ollama pull llama3.2:1b
+```
+
+Outros modelos: `mistral`, `llama3.1`, `phi3:mini` – escolha conforme a RAM disponível.
+
+### 2. Configure o projeto
 
 ```bash
 python -m venv .venv
@@ -31,11 +43,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Crie um arquivo `.env` na raiz do projeto:
-
-```
-OPENAI_API_KEY=sua_chave_aqui
-```
+Opcional: crie `.env` para definir outro modelo: `OLLAMA_MODEL=mistral` (padrão: `llama3.2:1b`)
 
 ## Uso
 
@@ -47,7 +55,7 @@ Execute **uma vez** para processar o PDF e criar a base vetorial Chroma:
 python src/ingest.py
 ```
 
-**Nota:** O ingest consome tokens da API OpenAI para gerar embeddings. Se aparecer erro 429 (quota excedida), verifique seu plano em platform.openai.com.
+**Nota:** O ingest usa embeddings open-source (HuggingFace) e roda localmente – não consome API. Se já existir `chroma_db/` de uma versão anterior com OpenAI, apague a pasta antes de rodar o ingest novamente.
 
 ### 2. Chat com o agente
 
@@ -61,13 +69,12 @@ Digite perguntas sobre as regras (ex: "Quantos jogadores em campo?", "O que é i
 ## Tecnologias
 
 - **LangChain** – orquestração de chains e memória
-- **LangChain OpenAI** – embeddings (text-embedding-3-small) e LLM (gpt-4o-mini)
+- **HuggingFace (sentence-transformers)** – embeddings open-source multilíngues (paraphrase-multilingual-MiniLM-L12-v2)
+- **Ollama** – LLM local (llama3.2:1b, mistral, etc.) – sem custo de API
 - **Chroma** – vector store local
 - **PyPDF** – extração de texto do PDF
 
 ## O que pode estar faltando
-
-- **Embeddings locais** – alternativa com `sentence-transformers` para evitar custo/quota da OpenAI no ingest
 - **Interface web** – Streamlit ou Gradio para uso sem terminal
 - **Testes** – unitários para ingest e agent
 - **.gitignore** – incluir `.env`, `chroma_db/`, `.venv/`
