@@ -20,7 +20,8 @@ while True:
         result = ask(chain, q)
         print(f"\nAgente: {result['answer']}")
         for s in result.get("sources", [])[:3]:
-            print(f"  [Pagina {s['page']}]: {s['snippet']}...")
+            lei = f" ({s.get('lei', '')})" if s.get("lei") else ""
+            print(f"  [Pagina {s['page']}{lei}]: {s['snippet']}...")
     except Exception as e:
         print(f"\nErro ao processar: {e}")
     print()

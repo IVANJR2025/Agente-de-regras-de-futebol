@@ -25,7 +25,10 @@ def main():
     docs = retriever.invoke(pergunta)
     print(f"Documentos recuperados: {len(docs)}\n")
     for i, doc in enumerate(docs, 1):
-        print(f"--- Doc {i} (pagina {doc.metadata.get('page', '?')+1}) ---")
+        lei = doc.metadata.get("lei", "")
+        pg = doc.metadata.get("page", "?")
+        pg = pg + 1 if isinstance(pg, int) else pg
+        print(f"--- Doc {i} [Pag {pg}] {lei} ---")
         print(doc.page_content[:400] + "..." if len(doc.page_content) > 400 else doc.page_content)
         print()
 

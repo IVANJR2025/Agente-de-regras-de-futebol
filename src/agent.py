@@ -14,17 +14,21 @@ EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # Modelo Ollama. llama3.2:1b e leve mas limitado; mistral (7B) da respostas melhores.
 # Rode "ollama pull mistral" e defina OLLAMA_MODEL=mistral no .env para melhor qualidade.
 LLM_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
-PROMPT = """Voce e um arbitro das Regras do Jogo da FIFA. Responda APENAS com base no contexto abaixo.
+PROMPT = """Voce e um arbitro das Regras do Jogo da FIFA. O contexto abaixo contem trechos das regras oficiais, com indicacao da Lei (ex: [Lei 12 - Faltas]).
 
-REGRA OBRIGATORIA: Se o contexto mencionar algo sobre a pergunta (ex: mão, bola, braço, toque, infração), VOCE DEVE extrair e explicar. NAO diga "nao encontrei" nesses casos.
+INSTRUCOES:
+1. Responda DIRETAMENTE a pergunta do usuario. Nao invente nem desvie do assunto.
+2. Use SOMENTE informacao do contexto. Se o contexto tiver a resposta, extraia e explique. Cite a Lei (ex: Lei 12).
+3. So diga "nao encontrei" se o contexto nao tiver NENHUMA informacao sobre o que foi perguntado.
+4. Responda em portugues do Brasil, de forma clara e objetiva.
 
-Contexto das regras:
+Contexto (cada trecho indica a Lei entre colchetes):
 {context}
 
 Historico: {chat_history}
 Pergunta: {question}
 
-Responda em portugues, de forma clara, citando a Lei quando possivel:"""
+Resposta:"""
 
 def build_agent():
     if not os.path.exists(CHROMA_PATH):
@@ -35,9 +39,23 @@ def build_agent():
     llm = ChatOllama(model=LLM_MODEL, temperature=0)
     memory = ConversationBufferMemory(memory_key="chat_history", output_key="answer", return_messages=True)
     prompt = PromptTemplate(input_variables=["context", "chat_history", "question"], template=PROMPT)
-    return ConversationalRetrievalChain.from_llm(llm=llm, retriever=retriever, memory=memory, return_source_documents=True, combine_docs_chain_kwargs={"prompt": prompt})
+    return ConversationalRetrievalChain.from_llm(
+        llm=llm,
+        retriever=retriever,
+        memory=memory,
+        return_source_documents=True,
+        rephrase_question=False,  # Usa a pergunta original na busca (evita perda de contexto como "atacante")
+        combine_docs_chain_kwargs={"prompt": prompt},
+    )
 
 def ask(chain, question):
     result = chain.invoke({"question": question})
-    sources = [{"page": d.metadata.get("page", 0)+1, "snippet": d.page_content[:100]} for d in result.get("source_documents", [])]
+    sources = [
+        {
+            "page": d.metadata.get("page", 0) + 1,
+            "lei": d.metadata.get("lei", ""),
+            "snippet": d.page_content[:120].replace("\n", " "),
+        }
+        for d in result.get("source_documents", [])
+    ]
     return {"answer": result["answer"], "sources": sources}
